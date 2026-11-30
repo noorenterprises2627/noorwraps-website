@@ -43,6 +43,8 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
 .tile{position:relative;border:0;padding:0;border-radius:18px;overflow:hidden;aspect-ratio:1/1.08;cursor:pointer;background:linear-gradient(150deg,#2a0a0d,#0f0f0f);text-align:left}
 .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fff}
 .tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.88) 100%)}
+.tile img.rot{opacity:0;transition:opacity .9s ease}
+.tile img.rot.on{opacity:1}
 .tile .noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--act)}
 .tile .tl{position:absolute;left:14px;right:14px;bottom:12px;z-index:1}
 .tile .tl b{display:block;font-size:16px;font-weight:800;line-height:1.2;word-break:break-word}
@@ -386,15 +388,67 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
     });
   }
 
+  var TILEPOOL = {}, THUMBSRC = {};
   function tileHtml(node, i) {
     var cover = coverOf(node), files = visible(allFiles(node));
-    var firstPdf = files.filter(function (f) { return f.kind === 'pdf'; })[0];
+    var pool = files.filter(function (f) { return f.kind === 'pdf' || f.kind === 'image'; });
     var img = '';
     if (cover) img = '<img alt="" src="' + esc(thumbUrl(cover) || contentUrl(cover)) + '">';
-    else if (firstPdf) { FILES[firstPdf.id] = firstPdf; var t = thumbUrl(firstPdf); img = '<img alt="" data-fid="' + firstPdf.id + '" data-lazy="' + (t ? '0' : '1') + '"' + (t ? ' src="' + esc(t) + '"' : '') + '>'; }
+    else if (pool.length) {
+      pool.forEach(function (f) { FILES[f.id] = f; });
+      TILEPOOL[i] = pool;
+      img = '<img class="rot rot-a on" alt=""><img class="rot rot-b" alt="">';
+    }
     else img = '<span class="noimg">' + IC.bigfolder + '</span>';
     var groups = groupsOf(node).length;
     return '<button class="tile" type="button" data-folder="' + i + '">' + img + '<span class="fi">' + IC.folder + '</span><span class="tl"><b>' + esc(node.name) + '</b><span>' + files.length + ' file' + (files.length === 1 ? '' : 's') + (groups > 1 ? ' · ' + groups + ' groups' : '') + '</span></span></button>';
+  }
+  /* thumbnail for any pdf/image: saved copy → Drive thumbnail → render first page */
+  function thumbSrc(f) {
+    if (THUMBSRC[f.id]) return Promise.resolve(THUMBSRC[f.id]);
+    var meta = getMeta()[f.id];
+    if (meta && meta.thumb) return Promise.resolve(THUMBSRC[f.id] = meta.thumb);
+    function render() {
+      if (f.kind === 'pdf') return renderPdfThumb(contentUrl(f), 420);
+      return Promise.resolve(contentUrl(f));
+    }
+    var t = thumbUrl(f);
+    var p = t ? new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(t); }; im.onerror = rej; im.src = t; }).catch(render) : render();
+    return p.then(function (src) { if (src) THUMBSRC[f.id] = src; return src; });
+  }
+  var ROT_TIMERS = [];
+  function startTileRotation() {
+    ROT_TIMERS.forEach(clearInterval); ROT_TIMERS = [];
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('.tile[data-folder]').forEach(function (tile, n) {
+      var pool = TILEPOOL[tile.getAttribute('data-folder')]; if (!pool) return;
+      var a = tile.querySelector('.rot-a'), b = tile.querySelector('.rot-b'); if (!a) return;
+      var queue = [], last = null;
+      function next() {
+        if (!queue.length) {
+          queue = pool.slice();
+          for (var i = queue.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = queue[i]; queue[i] = queue[j]; queue[j] = t; }
+          if (queue.length > 1 && queue[0] === last) queue.push(queue.shift());
+        }
+        return last = queue.shift();
+      }
+      var front = a, back = b, busy = false;
+      thumbSrc(next()).then(function (src) { if (src) front.src = src; }).catch(function () {});
+      if (reduce || pool.length < 2) return;
+      function step() {
+        if (busy || document.hidden || document.getElementById('v-home').hidden) return;
+        busy = true;
+        thumbSrc(next()).then(function (src) {
+          if (!src) return;
+          return new Promise(function (res) {
+            back.onload = function () { back.classList.add('on'); front.classList.remove('on'); var t = front; front = back; back = t; res(); };
+            back.onerror = function () { res(); };
+            back.src = src;
+          });
+        }).catch(function () {}).then(function () { busy = false; });
+      }
+      setTimeout(function () { step(); ROT_TIMERS.push(setInterval(step, 3000)); }, 3000 + n * 700);
+    });
   }
   function renderHome() {
     var hb = document.getElementById('homebody'), html = '';
@@ -402,7 +456,7 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
     var loose = visible(TREE.files);
     if (loose.length) html += '<div class="loose"><div class="grp"><h2>' + (TREE.folders.length ? 'Other files' : 'All files') + ' <small>' + loose.length + ' files</small></h2><div class="files">' + loose.map(fileCard).join('') + '</div></div></div>';
     if (!html) html = '<div class="empty">No files yet.</div>';
-    hb.innerHTML = html; hookThumbs(hb);
+    hb.innerHTML = html; hookThumbs(hb); startTileRotation();
   }
   function renderFolder(i) {
     var node = TREE.folders[i], gs = groupsOf(node), total = gs.reduce(function (a, g) { return a + g.files.length; }, 0);

@@ -244,8 +244,10 @@ main{max-width:1120px;margin:0 auto}
 .types li{font-size:12px;font-weight:600;padding:6px 10px;border-radius:999px;background:var(--surf2);color:var(--tx2)}
 /* home slideshow */
 .ss{position:relative;overflow:hidden}
-.ss img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s ease}
+.ss img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;z-index:0;transition:opacity 1s cubic-bezier(.45,0,.55,1)}
 .ss img.on{opacity:1}
+.ss img.top{z-index:1}
+.ss img.instant{transition:none}
 .sheet-desc{margin:0;font-size:13px;line-height:1.5;color:var(--mu)}
 .feats li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd);font-size:13px;line-height:1.35;color:var(--tx2)}
 .feats li:first-child{border-top:0}
@@ -971,12 +973,23 @@ body.locked{overflow:hidden}
         return queue.shift();
       }
       var front = a, back = b, pre = new Image(), upcoming = next(); pre.src = upcoming;
+      var busy = false;
       function step() {
-        if (document.hidden || document.getElementById('home').hidden) return;
+        if (busy || document.hidden || document.getElementById('home').hidden) return;
+        busy = true;
+        back.classList.add('instant'); back.classList.remove('on');
         back.src = upcoming; last = upcoming;
-        back.classList.add('on'); front.classList.remove('on');
-        var t = front; front = back; back = t;
-        upcoming = next(); pre = new Image(); pre.src = upcoming;
+        var ready = back.decode ? back.decode().catch(function () {}) : Promise.resolve();
+        ready.then(function () {
+          back.classList.remove('instant'); back.classList.add('top');
+          requestAnimationFrame(function () { requestAnimationFrame(function () { back.classList.add('on'); }); });
+          setTimeout(function () {
+            front.classList.add('instant'); front.classList.remove('on', 'top');
+            var t = front; front = back; back = t;
+            upcoming = next(); pre = new Image(); pre.src = upcoming;
+            busy = false;
+          }, 1100);
+        });
       }
       setTimeout(function () { step(); setInterval(step, 2500); }, 600 + n * 625);
     });

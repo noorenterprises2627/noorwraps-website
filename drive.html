@@ -85,10 +85,9 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
 .offline{display:flex;gap:8px;align-items:center;padding:10px 14px;border-radius:12px;background:#2A1F05;color:#F5C451;font-size:13px;font-weight:600;margin-bottom:14px}
 .loose{margin-top:22px}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#111;border-top:1px solid var(--bd);padding:8px 4px calc(14px + env(safe-area-inset-bottom))}
-.nav-in{max-width:640px;margin:0 auto;display:flex;overflow-x:auto;scrollbar-width:none}
-.nav-in::-webkit-scrollbar{display:none}
-.nav button{flex:1 0 56px;min-width:56px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:500;color:var(--mu);cursor:pointer;padding:6px 2px;position:relative}
-.nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-in{max-width:640px;margin:0 auto;display:flex}
+.nav button{flex:1 1 0;min-width:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:500;color:var(--mu);cursor:pointer;padding:6px 2px;position:relative}
+.nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;letter-spacing:-.01em}
 .nav button.on{color:var(--act);font-weight:700}
 .nav button.on::before{content:"";position:absolute;top:-9px;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--act)}
 .nav .cnt{position:absolute;top:2px;right:calc(50% - 22px);min-width:16px;height:16px;border-radius:999px;background:var(--red);color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px}
@@ -619,6 +618,19 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
     if (t.closest('[data-save]')) { var f2 = fileOf(t); if (f2) { if (isSaved(f2.id)) unsave(f2.id); else saveFile(f2); } return; }
     if (t.closest('[data-dl]')) { var f3 = fileOf(t); if (f3) download(f3); return; }
   });
+  /* bottom tabs respond on finger-up, even while the page is still gliding after a scroll */
+  (function () {
+    var nav = document.getElementById('nav'), sx = 0, sy = 0, startBtn = null;
+    nav.addEventListener('touchstart', function (e) {
+      var t = e.touches[0]; sx = t.clientX; sy = t.clientY; startBtn = e.target.closest('[data-nav]');
+    }, { passive: true });
+    nav.addEventListener('touchend', function (e) {
+      var t = e.changedTouches[0], b = e.target.closest('[data-nav]');
+      if (!b || b !== startBtn || Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12) return;
+      e.preventDefault();
+      go(b.getAttribute('data-nav'), true);
+    });
+  })();
   document.getElementById('back').onclick = function () { go('home', true); };
   window.addEventListener('popstate', function (e) {
     if (closeViewer(true)) return;

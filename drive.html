@@ -103,6 +103,7 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
 .vw-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;position:relative}
 .vw-body.center{display:flex;align-items:center;justify-content:center;background:#000}
 .vw-body.center img,.vw-body.center video{max-width:100%;max-height:100%}
+.vw-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .pages{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0 80px}
 .pages canvas{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.4);display:block}
 .pg{position:absolute;right:12px;bottom:12px}
@@ -411,8 +412,9 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
     if (cover) img = '<img alt="" src="' + esc(thumbUrl(cover) || contentUrl(cover)) + '">';
     else if (pool.length) {
       pool.forEach(function (f) { FILES[f.id] = f; });
-      TILEPOOL[i] = pool;
-      img = '<img class="rot rot-a on" alt=""><img class="rot rot-b" alt="">';
+      /* one fixed picture: a photo from the folder if there is one, otherwise the first page of the first PDF (Google's ready-made thumbnail, no file download) */
+      var pick = pool.filter(function (f) { return f.kind === 'image'; })[0] || pool[0];
+      img = '<img alt="" data-fixed="' + esc(pick.id) + '">';
     }
     else img = '<span class="noimg">' + IC.bigfolder + '</span>';
     var groups = groupsOf(node).length;
@@ -537,7 +539,8 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
     var loose = visible(TREE.files);
     if (loose.length) html += '<div class="loose"><div class="grp"><h2>' + (TREE.folders.length ? 'Other files' : 'All files') + ' <small>' + loose.length + ' files</small></h2><div class="files">' + loose.map(fileCard).join('') + '</div></div></div>';
     if (!html) html = '<div class="empty">No files yet.</div>';
-    hb.innerHTML = html; hookThumbs(hb); startTileRotation();
+    hb.innerHTML = html; hookThumbs(hb);
+    hb.querySelectorAll('img[data-fixed]').forEach(function (im) { thumbSrc(FILES[im.getAttribute('data-fixed')]).then(function (src) { if (src) im.src = src; }).catch(function () {}); });
   }
   function renderFolder(i) {
     var node = TREE.folders[i], gs = groupsOf(node), total = gs.reduce(function (a, g) { return a + g.files.length; }, 0);
@@ -603,9 +606,29 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
       if (f.kind === 'pdf') return blob.arrayBuffer().then(function (buf) { return pdfOpen({ data: buf }); }).then(function (pdf) { if (vwFile !== f) return; pdfDoc = pdf; renderPdf(); });
       var u = URL.createObjectURL(blob); vwBody.className = 'vw-body center';
       vwBody.innerHTML = f.kind === 'video' ? '<video src="' + u + '" controls playsinline autoplay></video>' : '<img src="' + u + '" alt="">';
-    }).catch(function () {
+    }).catch(function (err) {
+      if (vwFile !== f) return;
+      /* Google sometimes refuses the direct file download. Fall back to Google's own viewer so the file still opens. */
+      if (LIVE && navigator.onLine && (f.kind === 'pdf' || f.kind === 'image' || f.kind === 'video')) return openFallback(f, err);
       vwBody.innerHTML = '<div class="vw-msg">Could not open this file.<br>' + (navigator.onLine ? 'Please try again.' : 'You\'re offline. Only saved files open without internet.') + '</div>';
     });
+  }
+  function openFallback(f, err) {
+    document.getElementById('vw-bar').hidden = true;
+    if (f.kind === 'image') {
+      vwBody.className = 'vw-body center';
+      var im = new Image();
+      im.alt = '';
+      im.onerror = function () { if (vwFile === f) frameFallback(f); };
+      im.src = 'https://drive.google.com/thumbnail?id=' + f.id + '&sz=s4000';
+      vwBody.innerHTML = ''; vwBody.appendChild(im);
+      return;
+    }
+    frameFallback(f);
+  }
+  function frameFallback(f) {
+    vwBody.className = 'vw-body'; 
+    vwBody.innerHTML = '<iframe class="vw-frame" src="https://drive.google.com/file/d/' + f.id + '/preview" allow="autoplay" title=""></iframe>';
   }
   function renderPdf() {
     var tok = ++renderTok;

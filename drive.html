@@ -40,20 +40,22 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
 .search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--tx);font:inherit;font-size:15px}
 .search svg{color:var(--mu);flex:none}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tile{position:relative;border:0;padding:0;border-radius:18px;overflow:hidden;aspect-ratio:1/1.08;cursor:pointer;background:linear-gradient(150deg,#2a0a0d,#0f0f0f);text-align:left}
-.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fff}
-.tile::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.55) 62%,rgba(0,0,0,.92) 100%)}
-.tile.wide{grid-column:span 2;aspect-ratio:2.1/1}
-.tile img{object-position:center top}
-.tile img.rot{opacity:0;z-index:0;transition:opacity 1.2s cubic-bezier(.45,0,.55,1)}
+.tile{display:flex;flex-direction:column;border:1px solid var(--bd);padding:0;border-radius:16px;overflow:hidden;cursor:pointer;background:var(--surf);text-align:left;color:var(--tx)}
+.tile .pic{position:relative;display:block;aspect-ratio:1/1;background:#fff;overflow:hidden;border-bottom:1px solid var(--bd)}
+.tile.wide{grid-column:span 2}
+.tile.wide .pic{aspect-ratio:16/10}
+.tile .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
+.tile img.rot{will-change:opacity;backface-visibility:hidden;transform:translateZ(0);opacity:0;z-index:0;transition:opacity 1.2s cubic-bezier(.45,0,.55,1)}
 .tile img.rot.on{opacity:1}
 .tile img.rot.top{z-index:1}
 .tile img.rot.instant{transition:none}
-.tile .noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--act)}
-.tile .tl{position:absolute;left:14px;right:14px;bottom:12px;z-index:3;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.tile .tl b{display:block;font-size:16px;font-weight:800;line-height:1.2;word-break:break-word}
-.tile .tl span{font-size:12px;color:#ddd}
-.tile .fi{position:absolute;top:10px;left:10px;z-index:3;width:34px;height:34px;border-radius:10px;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.tile .noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--act);background:var(--card)}
+.tile .info{display:flex;align-items:center;gap:10px;padding:12px}
+.tile .fi{flex:none;width:34px;height:34px;border-radius:10px;background:var(--surf2);display:flex;align-items:center;justify-content:center}
+.tile .tl{flex:1;min-width:0}
+.tile .tl b{display:block;font-size:15px;font-weight:800;line-height:1.25;word-break:break-word}
+.tile .tl span{font-size:12px;color:var(--mu)}
+.tile .chev{flex:none;color:var(--act);font-size:20px;font-weight:700}
 .back{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--surf2);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 6px;padding:2px 16px 6px}
 .chips::-webkit-scrollbar{display:none}
@@ -414,7 +416,7 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
     }
     else img = '<span class="noimg">' + IC.bigfolder + '</span>';
     var groups = groupsOf(node).length;
-    return '<button class="tile' + (i === 0 ? ' wide' : '') + '" type="button" data-folder="' + i + '">' + img + '<span class="fi">' + IC.folder + '</span><span class="tl"><b>' + esc(node.name) + '</b><span>' + files.length + ' file' + (files.length === 1 ? '' : 's') + (groups > 1 ? ' · ' + groups + ' groups' : '') + '</span></span></button>';
+    return '<button class="tile' + (i === 0 ? ' wide' : '') + '" type="button" data-folder="' + i + '"><span class="pic">' + img + '</span><span class="info"><span class="fi">' + IC.folder + '</span><span class="tl"><b>' + esc(node.name) + '</b><span>' + files.length + ' file' + (files.length === 1 ? '' : 's') + (groups > 1 ? ' · ' + groups + ' groups' : '') + '</span></span><span class="chev" aria-hidden="true">›</span></span></button>';
   }
   /* thumbnail for any pdf/image: saved copy → Drive thumbnail → render first page */
   function thumbSrc(f) {
@@ -430,21 +432,38 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
     return p.then(function (src) { if (src) THUMBSRC[f.id] = src; return src; });
   }
   /* extra pictures for folders with few files: later pages of their PDFs */
-  var PAGECACHE = {};
+  var PAGECACHE = {}, PDFDOCS = {}, RENDER_CHAIN = Promise.resolve();
   function pdfPageSrc(f, n) {
     var key = f.id + ':' + n;
     if (PAGECACHE[key]) return Promise.resolve(PAGECACHE[key]);
     var meta = getMeta()[f.id];
     var srcP = (meta && 'caches' in window) ? caches.open(CACHE).then(function (c) { return c.match(savedKey(f.id)); }).then(function (r) { return r ? r.arrayBuffer().then(function (b) { return { data: b }; }) : { url: contentUrl(f), disableAutoFetch: true, rangeChunkSize: 262144 }; })
       : Promise.resolve({ url: contentUrl(f), disableAutoFetch: true, rangeChunkSize: 262144 });
-    return srcP.then(pdfOpen).then(function (pdf) {
+    if (!PDFDOCS[f.id]) PDFDOCS[f.id] = srcP.then(pdfOpen);
+    return PDFDOCS[f.id].then(function (pdf) {
       if (n > pdf.numPages) return '';
-      return pdf.getPage(n).then(function (p) {
-        var v = p.getViewport({ scale: 1 }), s = 520 / Math.max(v.width, v.height), vp = p.getViewport({ scale: s * 1.6 });
-        var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-        return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { return PAGECACHE[key] = c.toDataURL('image/jpeg', .82); });
-      });
-    }).catch(function () { return ''; });
+      return (RENDER_CHAIN = RENDER_CHAIN.then(function () {
+        return pdf.getPage(n).then(function (p) {
+          var v = p.getViewport({ scale: 1 }), s = 900 / Math.max(v.width, v.height), vp = p.getViewport({ scale: s });
+          var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () {
+            return new Promise(function (res) {
+              if (c.toBlob) c.toBlob(function (b) { res(b ? URL.createObjectURL(b) : ''); }, 'image/jpeg', .85);
+              else res(c.toDataURL('image/jpeg', .85));
+            });
+          }).then(function (u) { return PAGECACHE[key] = u; });
+        });
+      }).catch(function () { return ''; }));
+    }).catch(function () { delete PDFDOCS[f.id]; return ''; });
+  }
+  function pdfCount(f) {
+    if (!PDFDOCS[f.id]) {
+      var meta = getMeta()[f.id];
+      var srcP = (meta && 'caches' in window) ? caches.open(CACHE).then(function (c) { return c.match(savedKey(f.id)); }).then(function (r) { return r ? r.arrayBuffer().then(function (b) { return { data: b }; }) : { url: contentUrl(f), disableAutoFetch: true, rangeChunkSize: 262144 }; })
+        : Promise.resolve({ url: contentUrl(f), disableAutoFetch: true, rangeChunkSize: 262144 });
+      PDFDOCS[f.id] = srcP.then(pdfOpen);
+    }
+    return PDFDOCS[f.id].then(function (pdf) { return pdf.numPages; }).catch(function () { delete PDFDOCS[f.id]; return 1; });
   }
   var ROT_TIMERS = [];
   function startTileRotation() {
@@ -452,43 +471,63 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.querySelectorAll('.tile[data-folder]').forEach(function (tile, n) {
       var files = TILEPOOL[tile.getAttribute('data-folder')]; if (!files) return;
-      /* each entry: [file, page]; folders with under 3 files also show pages 2–5 of their PDFs */
-      var pool = files.map(function (f) { return [f, 1]; });
-      if (files.length < 3) files.forEach(function (f) { if (f.kind === 'pdf') for (var pgn = 2; pgn <= 5; pgn++) pool.push([f, pgn]); });
+      /* starts with page 1 of every PDF and every photo; once a PDF has been shown, all its other pages join the mix */
+      var pool = files.map(function (f) { return [f, 1]; }), expanded = {};
+      function expand(f) {
+        if (f.kind !== 'pdf' || expanded[f.id]) return;
+        expanded[f.id] = 1;
+        pdfCount(f).then(function (np) {
+          for (var pgn = 2; pgn <= np; pgn++) {
+            var e = [f, pgn]; pool.push(e);
+            queue.splice(Math.floor(Math.random() * (queue.length + 1)), 0, e);
+          }
+        });
+      }
       var a = tile.querySelector('.rot-a'), b = tile.querySelector('.rot-b'); if (!a) return;
-      var queue = [], last = null;
+      var queue = [], last = null, dead = {};
       function next() {
         if (!queue.length) {
-          queue = pool.slice();
+          queue = pool.filter(function (e) { return !dead[e[0].id + ':' + e[1]]; });
           for (var i = queue.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = queue[i]; queue[i] = queue[j]; queue[j] = t; }
           if (queue.length > 1 && last && queue[0][0] === last[0] && queue[0][1] === last[1]) queue.push(queue.shift());
         }
         return last = queue.shift();
       }
-      var front = a, back = b, busy = false;
       function srcOf(e) { return e[1] === 1 ? thumbSrc(e[0]) : pdfPageSrc(e[0], e[1]); }
-      srcOf(next()).then(function (src) { if (src) front.src = src; }).catch(function () {});
-      if (reduce || pool.length < 2) return;
-      function step() {
-        if (busy || document.hidden || document.getElementById('v-home').hidden) return;
-        busy = true;
-        srcOf(next()).then(function (src) {
-          if (!src) return;
-          return new Promise(function (res) {
-            back.onload = function () {
-              back.classList.remove('instant'); back.classList.add('top');
-              requestAnimationFrame(function () { requestAnimationFrame(function () { back.classList.add('on'); }); });
-              setTimeout(function () {
-                front.classList.add('instant'); front.classList.remove('on', 'top');
-                var t = front; front = back; back = t; res();
-              }, 1300);
-            };
-            back.onerror = function () { res(); };
-            back.src = src;
-          });
-        }).catch(function () {}).then(function () { busy = false; });
+      var front = a, back = b, ready = false, preparing = false, fading = false;
+      /* get the next picture fully loaded in the hidden layer BEFORE its turn, so the fade itself never waits */
+      function prepare(tries) {
+        if (preparing || ready) return;
+        preparing = true; tries = tries || 0;
+        if (pool.length < 2) { preparing = false; return; }
+        var e = next(); if (!e) { preparing = false; return; }
+        srcOf(e).then(function (src) {
+          if (!src) { dead[e[0].id + ':' + e[1]] = 1; throw 0; }
+          back.classList.add('instant'); back.classList.remove('on', 'top');
+          return new Promise(function (res, rej) { back.onload = res; back.onerror = rej; back.src = src; })
+            .then(function () { return back.decode ? back.decode().catch(function () {}) : 0; });
+        }).then(function () { ready = true; preparing = false; if (e[1] === 1) setTimeout(function () { expand(e[0]); }, 1500); }, function () {
+          preparing = false; if (tries < 4) setTimeout(function () { prepare(tries + 1); }, 50);
+        });
       }
-      setTimeout(function () { step(); ROT_TIMERS.push(setInterval(step, 3000)); }, 3000 + n * 700);
+      function step() {
+        if (fading || !ready || document.hidden || document.getElementById('v-home').hidden) { prepare(); return; }
+        fading = true; ready = false;
+        back.classList.remove('instant'); back.classList.add('top');
+        requestAnimationFrame(function () { requestAnimationFrame(function () { back.classList.add('on'); }); });
+        setTimeout(function () {
+          front.classList.add('instant'); front.classList.remove('on', 'top');
+          var t = front; front = back; back = t; fading = false;
+          setTimeout(prepare, 150);
+        }, 1300);
+      }
+      var first = next();
+      srcOf(first).then(function (src) { if (src) front.src = src; }).catch(function () {}).then(function () {
+        if (first && first[1] === 1) setTimeout(function () { expand(first[0]); }, 2000 + n * 400);
+        if (reduce) return;
+        prepare();
+        setTimeout(function () { step(); ROT_TIMERS.push(setInterval(step, 3000)); }, 3000 + n * 700);
+      });
     });
   }
   function renderHome() {

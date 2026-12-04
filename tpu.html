@@ -985,6 +985,7 @@ body.locked{overflow:hidden}
           requestAnimationFrame(function () { requestAnimationFrame(function () { back.classList.add('on'); }); });
           setTimeout(function () {
             front.classList.add('instant'); front.classList.remove('on', 'top');
+            back.classList.remove('top');   /* keep the visible picture on the bottom layer so the next one fades in over it */
             var t = front; front = back; back = t;
             upcoming = next(); pre = new Image(); pre.src = upcoming;
             busy = false;

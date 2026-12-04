@@ -517,6 +517,7 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
         requestAnimationFrame(function () { requestAnimationFrame(function () { back.classList.add('on'); }); });
         setTimeout(function () {
           front.classList.add('instant'); front.classList.remove('on', 'top');
+          back.classList.remove('top');   /* new picture drops to the bottom layer, so the NEXT one always fades in on top of it */
           var t = front; front = back; back = t; fading = false;
           setTimeout(prepare, 150);
         }, 1300);

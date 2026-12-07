@@ -2,13 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://noorwraps.in/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <priority>1.0</priority>
     <image:image><image:loc>https://noorwraps.in/logo.png</image:loc><image:title>Noor Wraps logo</image:title></image:image>
   </url>
   <url>
     <loc>https://noorwraps.in/plotters</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <priority>0.8</priority>
     <image:image><image:loc>https://noorwraps.in/nd390-1.jpg</image:loc><image:title>Wotaer ND-390</image:title></image:image>
     <image:image><image:loc>https://noorwraps.in/nd390-2.jpg</image:loc><image:title>Wotaer ND-390</image:title></image:image>
@@ -35,7 +35,7 @@
   </url>
   <url>
     <loc>https://noorwraps.in/skins</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <priority>0.8</priority>
     <image:image><image:loc>https://noorwraps.in/sk-imp3emb-1.jpg</image:loc><image:title>Imported 3-Layer Embossed Skin</image:title></image:image>
     <image:image><image:loc>https://noorwraps.in/sk-imp3emb-2.jpg</image:loc><image:title>Imported 3-Layer Embossed Skin</image:title></image:image>
@@ -78,7 +78,7 @@
   </url>
   <url>
     <loc>https://noorwraps.in/tpu</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <priority>0.8</priority>
     <image:image><image:loc>https://noorwraps.in/tpu-noor-1.jpg</image:loc><image:title>Noor TPU Membrane Sheets</image:title></image:image>
     <image:image><image:loc>https://noorwraps.in/tpu-noor-2.jpg</image:loc><image:title>Noor TPU Membrane Sheets</image:title></image:image>
@@ -103,7 +103,7 @@
   </url>
   <url>
     <loc>https://noorwraps.in/more</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <priority>0.8</priority>
     <image:image><image:loc>https://noorwraps.in/more-1-1.jpg</image:loc><image:title>Mietubl Moving Card / Applicator (18.1 cm)</image:title></image:image>
     <image:image><image:loc>https://noorwraps.in/more-2-1.jpg</image:loc><image:title>Mietubl Moving Card / Applicator (7.3 cm)</image:title></image:image>
